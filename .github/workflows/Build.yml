@@ -1,4 +1,4 @@
-name: Build SM-R960 AlphaKernel AP Complete
+name: Build SM-R950 AlphaKernel AP Complete
 
 on:
   workflow_dispatch:
@@ -8,20 +8,20 @@ on:
         required: true
         default: "https://raw.githubusercontent.com/ReSukiSU/ReSukiSU/main/kernel/setup.sh"
       source_release_tag:
-        description: "Release tag containing Kernel.tar.gz and R960XXU1CYK2_Kernel.tar.gz"
+        description: "Release tag containing Kernel.tar.gz and R930XXS2CZE1_kernel.tar.gz"
         required: true
         default: "source-tarballs"
       firmware_release_tag:
         description: "Release tag containing boot.img.lz4, init_boot.img.lz4, vbmeta.img.lz4"
         required: true
-        default: "firmware-r960-czb6"
+        default: "firmware-r950-czf5"
 
 permissions:
   contents: write
 
 jobs:
   build:
-    name: Build SM-R960 AlphaKernel AP Complete
+    name: Build SM-R950 AlphaKernel AP Complete
     runs-on: ubuntu-22.04
 
     steps:
@@ -44,9 +44,9 @@ jobs:
           ls -lh source
 
           test -f source/Kernel.tar.gz
-          test -f source/R960XXU1CYK2_Kernel.tar.gz
+          test -f source/R930XXS2CZE1_kernel.tar.gz
 
-      - name: Download stock R960XXU2CZB6 firmware images
+      - name: Download stock R950XXS2CZF5 firmware images
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -89,14 +89,14 @@ jobs:
           mkdir -p work/kernel
 
           tar -xzf source/Kernel.tar.gz -C work/kernel
-          tar -xzf source/R960XXU1CYK2_Kernel.tar.gz -C work/kernel --strip-components=1
+          tar -xzf source/R930XXS2CZE1_kernel.tar.gz -C work/kernel --strip-components=1
 
           # Samsung source tarballs can preserve read-only modes.
           # Make the tree writable before ReSukiSU/manual patches edit files.
           chmod -R u+rwX work/kernel
 
           echo "===== CHECK DEFCONFIG ====="
-          find work/kernel/arch/arm64/configs -type f | grep -i "wise6blue"
+          find work/kernel/arch/arm64/configs -type f | grep -i "fresh6bsue"
 
           echo "===== SOURCE TOP LEVEL ====="
           ls -la work/kernel | head -50
@@ -464,17 +464,17 @@ jobs:
           export ARCH=arm64
           export LLVM=1
           export LLVM_IAS=1
-          export CROSS_COMPILE=aarch64-linux-gnu-
+          export CROSS_COMPILE=aarch64-linux-gnu-R930XXS2CZE1_kernel.tar.gz
           export CROSS_COMPILE_COMPAT=arm-linux-gnueabi-
           export KBUILD_BUILD_USER=dpi
           export KBUILD_BUILD_HOST=VPHORC629
           export PATH="/usr/lib/llvm-14/bin:$PATH"
 
-          make O=out_resukisu s5e5515-wise6blue_defconfig
+          make O=out_resukisu s5e5515-fresh6bsue_defconfig
 
           printf "" > .scmversion
 
-          ./scripts/config --file out_resukisu/.config --set-str LOCALVERSION "-AlphaKernel-33003255-abR960XXU2CZB6" || true
+          ./scripts/config --file out_resukisu/.config --set-str LOCALVERSION "-AlphaKernel-33003255-abR950XXS2CZF5" || true
           ./scripts/config --file out_resukisu/.config -d LOCALVERSION_AUTO || true
 
           # Disable Samsung/custom-kernel blockers if present.
@@ -527,11 +527,11 @@ jobs:
           make O=out_resukisu -j"$(nproc)"
 
           mkdir -p "$GITHUB_WORKSPACE/dist"
-          cp out_resukisu/arch/arm64/boot/Image "$GITHUB_WORKSPACE/dist/Image-AlphaKernel-R960"
+          cp out_resukisu/arch/arm64/boot/Image "$GITHUB_WORKSPACE/dist/Image-AlphaKernel-R950"
           cp out_resukisu/.config "$GITHUB_WORKSPACE/dist/alphakernel.config"
 
           echo "===== BUILT KERNEL IMAGE ====="
-          ls -lh "$GITHUB_WORKSPACE/dist/Image-AlphaKernel-R960"
+          ls -lh "$GITHUB_WORKSPACE/dist/Image-AlphaKernel-R950"
 
       - name: Prepare stock firmware images
         run: |
@@ -624,7 +624,7 @@ jobs:
           SEANDROID = b"SEANDROIDENFORCE"
 
           stock_path = Path("work/firmware/boot.img")
-          kernel_path = Path("dist/Image-AlphaKernel-R960")
+          kernel_path = Path("dist/Image-AlphaKernel-R950")
           out_path = Path("work/firmware/boot_alphakernel_noavb.img")
 
           stock = stock_path.read_bytes()
@@ -650,7 +650,7 @@ jobs:
               raise SystemExit(f"Expected boot header v4, got {header_version}")
 
           if ramdisk_size != 0:
-              raise SystemExit(f"Expected ramdisk_size 0 for R960 boot.img, got {ramdisk_size}")
+              raise SystemExit(f"Expected ramdisk_size 0 for R950 boot.img, got {ramdisk_size}")
 
           def pad(data: bytes, page=PAGE) -> bytes:
               rem = len(data) % page
@@ -696,12 +696,12 @@ jobs:
 
           mkdir -p avb_keys
 
-          openssl genrsa -out avb_keys/r960_local_avb.pem 4096
+          openssl genrsa -out avb_keys/r950_local_avb.pem 4096
 
           cp work/firmware/boot_alphakernel_noavb.img work/firmware/boot.img
           cp work/firmware/init_boot.img work/firmware/init_boot_refooter.img
 
-          echo "===== Re-footer boot.img with local AVB key rollback index 2 ====="
+          echo "===== Re-footer boot.img with local AVB key rollback index 0 ====="
           python3 avbtool.py erase_footer --image work/firmware/boot.img || true
 
           python3 avbtool.py add_hash_footer \
@@ -709,10 +709,10 @@ jobs:
             --partition_name boot \
             --partition_size 50331648 \
             --algorithm SHA256_RSA4096 \
-            --key avb_keys/r960_local_avb.pem \
-            --rollback_index 2
+            --key avb_keys/r950_local_avb.pem \
+            --rollback_index 0
 
-          echo "===== Re-footer init_boot.img with same local AVB key rollback index 2 ====="
+          echo "===== Re-footer init_boot.img with same local AVB key rollback index 0 ====="
           python3 avbtool.py erase_footer --image work/firmware/init_boot_refooter.img || true
 
           python3 avbtool.py add_hash_footer \
@@ -720,8 +720,8 @@ jobs:
             --partition_name init_boot \
             --partition_size 16777216 \
             --algorithm SHA256_RSA4096 \
-            --key avb_keys/r960_local_avb.pem \
-            --rollback_index 2
+            --key avb_keys/r950_local_avb.pem \
+            --rollback_index 0
 
           mv work/firmware/init_boot_refooter.img work/firmware/init_boot.img
 
@@ -738,11 +738,11 @@ jobs:
           python3 avbtool.py make_vbmeta_image \
             --output work/firmware/vbmeta.img \
             --algorithm SHA256_RSA4096 \
-            --key avb_keys/r960_local_avb.pem \
-            --rollback_index 2 \
+            --key avb_keys/r950_local_avb.pem \
+            --rollback_index 0 \
             --flags 3 \
             --prop com.android.build.boot.os_version:16 \
-            --prop com.android.build.boot.security_patch:2026-02-05 \
+            --prop com.android.build.boot.security_patch:2026-07-05 \
             --include_descriptors_from_image work/firmware/boot.img \
             --include_descriptors_from_image work/firmware/init_boot.img
 
@@ -759,26 +759,26 @@ jobs:
           cp work/firmware/init_boot.img final_ap/init_boot.img
           cp work/firmware/vbmeta.img final_ap/vbmeta.img
 
-          tar --format=posix -cf dist/R960_AlphaKernel_Complete_AP.tar -C final_ap boot.img init_boot.img vbmeta.img
+          tar --format=posix -cf dist/R950_AlphaKernel_Complete_AP.tar -C final_ap boot.img init_boot.img vbmeta.img
 
-          cp dist/R960_AlphaKernel_Complete_AP.tar dist/R960_AlphaKernel_Complete_AP.tar.md5
-          md5sum dist/R960_AlphaKernel_Complete_AP.tar >> dist/R960_AlphaKernel_Complete_AP.tar.md5
+          cp dist/R950_AlphaKernel_Complete_AP.tar dist/R950_AlphaKernel_Complete_AP.tar.md5
+          md5sum dist/R950_AlphaKernel_Complete_AP.tar >> dist/R950_AlphaKernel_Complete_AP.tar.md5
 
           sha256sum \
-            dist/Image-AlphaKernel-R960 \
+            dist/Image-AlphaKernel-R950 \
             dist/alphakernel.config \
-            dist/R960_AlphaKernel_Complete_AP.tar \
-            dist/R960_AlphaKernel_Complete_AP.tar.md5 \
+            dist/R950_AlphaKernel_Complete_AP.tar \
+            dist/R950_AlphaKernel_Complete_AP.tar.md5 \
             > dist/SHA256SUMS.txt
 
           cat > dist/RELEASE_NOTES.txt <<'EOF'
-          SM-R960 Galaxy Watch6 Classic AlphaKernel Complete AP
+          SM-R950 Galaxy Watch6 Classic 43mm AlphaKernel Complete AP
 
           Target firmware:
-          - R960XXU2CZB6
+          - R950XXS2CZF5
           - Android 16
-          - Security patch 2026-02-05
-          - Rollback index 2
+          - Security patch 2026-07-05
+          - Rollback index 0
 
           Package contents:
           - boot.img
@@ -795,7 +795,7 @@ jobs:
           - locally signed AVB footers and vbmeta flags 3
 
           Flash only after bootloader unlock.
-          This AP tar is for SM-R960 R960XXU2CZB6 only.
+          This AP tar is for SM-R950 R950XXS2CZF5 only.
           EOF
 
           echo "===== DIST FILES ====="
@@ -804,13 +804,13 @@ jobs:
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: r960-alphakernel-complete-ap-${{ github.run_number }}
-          name: SM-R960 AlphaKernel Complete AP ${{ github.run_number }}
+          tag_name: r950-alphakernel-complete-ap-${{ github.run_number }}
+          name: SM-R950 AlphaKernel Complete AP ${{ github.run_number }}
           body_path: dist/RELEASE_NOTES.txt
           files: |
-            dist/R960_AlphaKernel_Complete_AP.tar
-            dist/R960_AlphaKernel_Complete_AP.tar.md5
-            dist/Image-AlphaKernel-R960
+            dist/R950_AlphaKernel_Complete_AP.tar
+            dist/R950_AlphaKernel_Complete_AP.tar.md5
+            dist/Image-AlphaKernel-R950
             dist/alphakernel.config
             dist/SHA256SUMS.txt
             dist/RELEASE_NOTES.txt
